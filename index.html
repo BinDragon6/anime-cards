@@ -3240,9 +3240,39 @@
     }
 
     /* ==================== ACHIEVEMENTS (奖杯成就) VIEW ==================== */
+    .trophy-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .btn-claim-all {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1.5px solid #E5B94E;
+      background: linear-gradient(135deg, #F6DC93, #D9961E);
+      color: #2B1A02;
+      font-size: 13px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(217, 150, 30, 0.35);
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .btn-claim-all:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(217, 150, 30, 0.48);
+    }
+
     .trophy-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
       gap: 14px;
     }
 
@@ -3255,7 +3285,13 @@
       border-radius: 16px;
       padding: 14px;
       box-shadow: 0 4px 14px rgba(40, 32, 22, 0.05);
-      transition: transform 0.18s ease;
+      transition: transform 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .trophy-card.claimable {
+      border-color: #D9961E;
+      background: linear-gradient(155deg, #FFFDF5, #FCEFC9);
+      box-shadow: 0 8px 22px rgba(217, 150, 30, 0.22);
     }
 
     .trophy-card.unlocked {
@@ -3264,7 +3300,54 @@
     }
 
     .trophy-card.locked {
-      opacity: 0.72;
+      opacity: 0.78;
+    }
+
+    .trophy-footer-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .trophy-reward-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #F6ECD4;
+      border: 1px solid #E5CE9A;
+      color: #8C5E14;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 800;
+    }
+
+    .btn-trophy-claim {
+      padding: 5px 12px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(135deg, #E8B13C, #C47B12);
+      color: #FFFDF8;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      font-weight: 900;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(196, 123, 18, 0.35);
+      transition: transform 0.14s ease, filter 0.14s ease;
+    }
+
+    .btn-trophy-claim:hover {
+      transform: translateY(-1px) scale(1.04);
+      filter: brightness(1.08);
+    }
+
+    .trophy-claimed-tag {
+      font-size: 11px;
+      font-weight: 800;
+      color: #2D7A5E;
     }
 
     .trophy-icon {
@@ -3749,18 +3832,32 @@
     <section id="view-trophies" class="view-section">
       <div class="section-header">
         <div>
-          <h2 class="section-title">奖杯成就</h2>
-          <p class="section-sub">记录你的二次元抽卡奇遇与收藏里程碑</p>
+          <h2 class="section-title">奖杯成就 · 星尘赏金</h2>
+          <p class="section-sub">涵盖新手启程、抽卡欧气、图鉴收藏与羁绊牌局，达成即可领取丰厚星尘奖励</p>
         </div>
         <div class="dex-progress-card">
           <div style="display:flex; justify-content:space-between; font-size:12px; font-weight:700; margin-bottom:5px;">
             <span>已解锁奖杯</span>
-            <span id="ui-trophy-ratio" style="font-family:var(--font-mono);">0 / 14</span>
+            <span id="ui-trophy-ratio" style="font-family:var(--font-mono);">0 / 50</span>
           </div>
           <div class="level-track">
             <div class="level-fill" id="ui-trophy-bar" style="width:0%"></div>
           </div>
         </div>
+      </div>
+
+      <div class="trophy-toolbar">
+        <div class="pill-group" id="filter-trophy-cat">
+          <button type="button" class="filter-pill active" data-tcat="ALL">全部</button>
+          <button type="button" class="filter-pill" data-tcat="newbie">🌱 新手启程</button>
+          <button type="button" class="filter-pill" data-tcat="gacha">🎴 抽卡欧气</button>
+          <button type="button" class="filter-pill" data-tcat="collection">📚 图鉴收藏</button>
+          <button type="button" class="filter-pill" data-tcat="bond">🃏 羁绊牌局</button>
+          <button type="button" class="filter-pill" data-tcat="milestone">👑 里程碑</button>
+        </div>
+        <button type="button" class="btn-claim-all" id="btn-claim-all-trophies" style="display:none;">
+          ✨ 一键领取全部 (<span id="ui-claim-all-dust">+✦0</span>)
+        </button>
       </div>
 
       <div class="trophy-grid" id="ui-trophy-grid"></div>
@@ -5143,100 +5240,144 @@
     const RARITY_LIST = ["R", "SR", "SSR", "UR"];
     const DUP_STARDUST = { R: 3, SR: 10, SSR: 25, UR: 60 };
 
+    function countOwnedByRarity(s, pool, rarity) {
+      return pool.cards.filter((c) => c.rarity === rarity && (s.collection[c.cardId] || 0) > 0).length;
+    }
+
+    function countOwnedWorks(s, pool) {
+      const works = new Set();
+      for (const c of pool.cards) {
+        if ((s.collection[c.cardId] || 0) > 0 && c.work) works.add(c.work);
+      }
+      return works.size;
+    }
+
+    function maxOwnedInSingleWork(s, pool) {
+      const counts = {};
+      for (const c of pool.cards) {
+        if ((s.collection[c.cardId] || 0) > 0 && c.work) {
+          counts[c.work] = (counts[c.work] || 0) + 1;
+        }
+      }
+      return Math.max(0, ...Object.values(counts));
+    }
+
     const ACHIEVEMENTS = [
+      // ==================== 🌱 新手启程 (16 项) ====================
       {
-        id: "first_pull",
-        icon: "🎴",
-        name: "初入二次元",
-        desc: "开启你的第 1 个卡包。",
+        id: "first_pull", cat: "newbie", icon: "🎴", name: "初入二次元", rewardDust: 30,
+        desc: "开启你的第 1 个卡包，踏出收藏第一步。",
         check: (s) => ({ cur: Math.min(s.totalPacks, 1), max: 1 })
       },
       {
-        id: "ten_pulls",
-        icon: "✨",
-        name: "十连起手",
+        id: "pull_3", cat: "newbie", icon: "✨", name: "渐入佳境", rewardDust: 40,
+        desc: "累计开启 3 个卡包。",
+        check: (s) => ({ cur: Math.min(s.totalPacks, 3), max: 3 })
+      },
+      {
+        id: "pull_5", cat: "newbie", icon: "🌟", name: "小试牛刀", rewardDust: 50,
+        desc: "累计开启 5 个卡包。",
+        check: (s) => ({ cur: Math.min(s.totalPacks, 5), max: 5 })
+      },
+      {
+        id: "first_ten_pull", cat: "newbie", icon: "💥", name: "十连初体验", rewardDust: 80,
+        desc: "完成你的第 1 次十连抽，享受逐张翻牌仪式感。",
+        check: (s) => ({ cur: Math.min(s.tenPullsCount || (s.totalPacks >= 10 ? 1 : 0), 1), max: 1 })
+      },
+      {
+        id: "ten_pulls", cat: "newbie", icon: "📈", name: "十连起手", rewardDust: 60,
         desc: "累计开启 10 个卡包，成功升至 Lv.2。",
         check: (s) => ({ cur: Math.min(s.totalPacks, 10), max: 10 })
       },
       {
-        id: "fifty_pulls",
-        icon: "🔥",
-        name: "资深抽卡人",
+        id: "pull_20", cat: "newbie", icon: "🎁", name: "抽卡新星", rewardDust: 80,
+        desc: "累计开启 20 个卡包，成功升至 Lv.3。",
+        check: (s) => ({ cur: Math.min(s.totalPacks, 20), max: 20 })
+      },
+      {
+        id: "first_sr", cat: "newbie", icon: "💜", name: "紫色微光", rewardDust: 40,
+        desc: "首次抽到 SR 或更高稀有度的卡牌。",
+        check: (s, pool) => ({ cur: hasOwnedRarityAtLeast(s, pool, "SR") ? 1 : 0, max: 1 })
+      },
+      {
+        id: "first_ssr", cat: "newbie", icon: "🌠", name: "金光闪耀", rewardDust: 80,
+        desc: "首次抽到 SSR 稀有度卡牌。",
+        check: (s, pool) => ({ cur: hasOwnedExactRarity(s, pool, "SSR") ? 1 : 0, max: 1 })
+      },
+      {
+        id: "first_ur", cat: "newbie", icon: "👑", name: "欧皇降临", rewardDust: 150,
+        desc: "首次抽到传说中的 UR 幻彩卡牌。",
+        check: (s, pool) => ({ cur: hasOwnedExactRarity(s, pool, "UR") ? 1 : 0, max: 1 })
+      },
+      {
+        id: "dex_5", cat: "newbie", icon: "📖", name: "图鉴起步", rewardDust: 40,
+        desc: "图鉴收录达到 5 张不同卡牌。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedInPool(s, pool), 5), max: 5 })
+      },
+      {
+        id: "dex_15", cat: "newbie", icon: "📘", name: "收藏萌新", rewardDust: 60,
+        desc: "图鉴收录达到 15 张不同卡牌。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedInPool(s, pool), 15), max: 15 })
+      },
+      {
+        id: "dex_30", cat: "newbie", icon: "📗", name: "满载而归", rewardDust: 100,
+        desc: "图鉴收录达到 30 张不同卡牌。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedInPool(s, pool), 30), max: 30 })
+      },
+      {
+        id: "first_flip", cat: "newbie", icon: "🔄", name: "翻面探秘", rewardDust: 30,
+        desc: "点击任意卡牌翻至背面，查看角色档案与六维雷达图。",
+        check: (s) => ({ cur: Math.min(s.cardFlipsCount || 0, 1), max: 1 })
+      },
+      {
+        id: "first_dex_visit", cat: "newbie", icon: "🗂️", name: "逛逛图鉴", rewardDust: 20,
+        desc: "首次打开「图鉴」页面浏览二次元人物档案。",
+        check: (s) => ({ cur: s.visitedDex ? 1 : 0, max: 1 })
+      },
+      {
+        id: "first_bond_game", cat: "newbie", icon: "🃏", name: "牌局首秀", rewardDust: 100,
+        desc: "完成你的第 1 局「羁绊牌局」并领取星尘结算。",
+        check: (s) => ({ cur: Math.min(s.bondGamesPlayed || 0, 1), max: 1 })
+      },
+      {
+        id: "bond_score_200", cat: "newbie", icon: "🎯", name: "初尝羁绊", rewardDust: 80,
+        desc: "单局「羁绊牌局」总分达到 200 分以上。",
+        check: (s) => ({ cur: Math.min(s.bondGameBestScore || 0, 200), max: 200 })
+      },
+
+      // ==================== 🎴 抽卡欧气 (9 项) ====================
+      {
+        id: "fifty_pulls", cat: "gacha", icon: "🔥", name: "资深抽卡人", rewardDust: 150,
         desc: "累计开启 50 个卡包。",
         check: (s) => ({ cur: Math.min(s.totalPacks, 50), max: 50 })
       },
       {
-        id: "first_sr",
-        icon: "💜",
-        name: "紫色微光",
-        desc: "首次抽到 SR 或更高稀有度的卡牌。",
-        check: (s, pool) => {
-          const ok = hasOwnedRarityAtLeast(s, pool, "SR");
-          return { cur: ok ? 1 : 0, max: 1 };
-        }
+        id: "hundred_pulls", cat: "gacha", icon: "⚡", name: "百包达人", rewardDust: 260,
+        desc: "累计开启 100 个卡包。",
+        check: (s) => ({ cur: Math.min(s.totalPacks, 100), max: 100 })
       },
       {
-        id: "first_ssr",
-        icon: "🌟",
-        name: "金光闪耀",
-        desc: "首次抽到 SSR 稀有度卡牌。",
-        check: (s, pool) => {
-          const ok = hasOwnedExactRarity(s, pool, "SSR");
-          return { cur: ok ? 1 : 0, max: 1 };
-        }
+        id: "pull_300", cat: "gacha", icon: "🌪️", name: "撕包狂魔", rewardDust: 500,
+        desc: "累计开启 300 个卡包。",
+        check: (s) => ({ cur: Math.min(s.totalPacks, 300), max: 300 })
       },
       {
-        id: "first_ur",
-        icon: "👑",
-        name: "欧皇降临",
-        desc: "首次抽到传说中的 UR 幻彩卡牌。",
-        check: (s, pool) => {
-          const ok = hasOwnedExactRarity(s, pool, "UR");
-          return { cur: ok ? 1 : 0, max: 1 };
-        }
+        id: "ten_pull_5", cat: "gacha", icon: "🎆", name: "五度十连", rewardDust: 150,
+        desc: "累计完成 5 次十连抽。",
+        check: (s) => ({ cur: Math.min(s.tenPullsCount || Math.floor(s.totalPacks / 10), 5), max: 5 })
       },
       {
-        id: "meme_collector",
-        icon: "🤡",
-        name: "梗百科全书",
-        desc: "收录至少 1 张路人梗卡牌（meme 类型或含路人梗标签）。",
-        check: (s, pool) => {
-          const ok = pool.cards.some(
-            (c) => (s.collection[c.cardId] || 0) > 0 && (c.cardType === "meme" || (c.tags || []).includes("路人梗"))
-          );
-          return { cur: ok ? 1 : 0, max: 1 };
-        }
-      },
-      {
-        id: "variant_hunter",
-        icon: "🎭",
-        name: "百变形态",
-        desc: "集齐同一角色的至少 2 张不同变装 / 异画卡牌。",
-        check: (s, pool) => {
-          const byKey = {};
-          for (const c of pool.cards) {
-            if ((s.collection[c.cardId] || 0) > 0 && c.characterKey) {
-              byKey[c.characterKey] = (byKey[c.characterKey] || 0) + 1;
-            }
-          }
-          const best = Math.max(0, ...Object.values(byKey));
-          return { cur: Math.min(best, 2), max: 2 };
-        }
-      },
-      {
-        id: "pack_explorer",
-        icon: "🧳",
-        name: "卡包收藏家",
+        id: "pack_explorer", cat: "gacha", icon: "🧳", name: "卡包收藏家", rewardDust: 80,
         desc: "体验并开启过至少 2 种不同类型的卡包。",
-        check: (s) => {
-          const cnt = Object.keys(s.packsOpenedById || {}).length;
-          return { cur: Math.min(cnt, 2), max: 2 };
-        }
+        check: (s) => ({ cur: Math.min(Object.keys(s.packsOpenedById || {}).length, 2), max: 2 })
       },
       {
-        id: "gold_opener",
-        icon: "🏆",
-        name: "星辉豪客",
+        id: "pack_all_types", cat: "gacha", icon: "🌈", name: "全包制霸", rewardDust: 200,
+        desc: "体验并开启过至少 5 种不同题材卡包。",
+        check: (s) => ({ cur: Math.min(Object.keys(s.packsOpenedById || {}).length, 5), max: 5 })
+      },
+      {
+        id: "gold_opener", cat: "gacha", icon: "🏆", name: "星辉豪客", rewardDust: 150,
         desc: "开启至少 1 次「黄金星辉包」或保底 SSR+ 卡包。",
         check: (s, pool) => {
           const goldIds = new Set(
@@ -5250,31 +5391,39 @@
         }
       },
       {
-        id: "all_templates",
-        icon: "🧭",
-        name: "五维全能宅",
-        desc: "集齐全部 5 种题材雷达模板（热血/恋爱/悬疑/搞笑/通用）的卡牌。",
-        check: (s, pool) => {
-          const ownedTemplates = new Set();
-          for (const c of pool.cards) {
-            if ((s.collection[c.cardId] || 0) > 0) {
-              ownedTemplates.add(c.statTemplate || "general");
-            }
-          }
-          return { cur: Math.min(ownedTemplates.size, 5), max: 5 };
-        }
+        id: "ur_5", cat: "gacha", icon: "💫", name: "幻彩星河", rewardDust: 250,
+        desc: "图鉴中收录至少 5 张不同的 UR 幻彩卡牌。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedByRarity(s, pool, "UR"), 5), max: 5 })
       },
       {
-        id: "stardust_hoarder",
-        icon: "💎",
-        name: "星尘大富翁",
-        desc: "累计通过重复卡牌转化获得 100 点星尘。",
-        check: (s) => ({ cur: Math.min(s.totalStardustEarned || 0, 100), max: 100 })
+        id: "ur_20", cat: "gacha", icon: "🌌", name: "欧皇传说", rewardDust: 600,
+        desc: "图鉴中收录至少 20 张不同的 UR 幻彩卡牌。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedByRarity(s, pool, "UR"), 20), max: 20 })
+      },
+
+      // ==================== 📚 图鉴收藏 (12 项) ====================
+      {
+        id: "dex_60", cat: "collection", icon: "📚", name: "资深鉴赏家", rewardDust: 150,
+        desc: "图鉴收录达到 60 张不同卡牌。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedInPool(s, pool), 60), max: 60 })
       },
       {
-        id: "half_dex",
-        icon: "📚",
-        name: "半步殿堂",
+        id: "dex_120", cat: "collection", icon: "🏛️", name: "殿堂藏家", rewardDust: 260,
+        desc: "图鉴收录达到 120 张不同卡牌。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedInPool(s, pool), 120), max: 120 })
+      },
+      {
+        id: "dex_250", cat: "collection", icon: "👑", name: "二次元大百科", rewardDust: 450,
+        desc: "图鉴收录达到 250 张不同卡牌。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedInPool(s, pool), 250), max: 250 })
+      },
+      {
+        id: "dex_500", cat: "collection", icon: "🌍", name: "跨界馆长", rewardDust: 800,
+        desc: "图鉴收录达到 500 张不同卡牌。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedInPool(s, pool), 500), max: 500 })
+      },
+      {
+        id: "half_dex", cat: "collection", icon: "💎", name: "半步殿堂", rewardDust: 600,
         desc: "当前卡池图鉴收集度达到 50% 及以上。",
         check: (s, pool) => {
           const total = Math.max(1, pool.cards.length);
@@ -5284,17 +5433,131 @@
         }
       },
       {
-        id: "full_dex",
-        icon: "🌈",
-        name: "全图鉴制霸",
+        id: "full_dex", cat: "collection", icon: "🌈", name: "全图鉴制霸", rewardDust: 1500,
         desc: "收集当前卡池中的全部卡牌（100%）。",
         check: (s, pool) => {
           const total = Math.max(1, pool.cards.length);
           const owned = countOwnedInPool(s, pool);
           return { cur: owned, max: total };
         }
+      },
+      {
+        id: "all_templates", cat: "collection", icon: "🧭", name: "六维全能宅", rewardDust: 120,
+        desc: "集齐全部 6 种题材（热血/恋爱/悬疑/搞笑/异世界/通用）的卡牌。",
+        check: (s, pool) => {
+          const ownedTemplates = new Set();
+          for (const c of pool.cards) {
+            if ((s.collection[c.cardId] || 0) > 0) ownedTemplates.add(c.statTemplate || "general");
+          }
+          return { cur: Math.min(ownedTemplates.size, 6), max: 6 };
+        }
+      },
+      {
+        id: "works_10", cat: "collection", icon: "🎬", name: "追番小能手", rewardDust: 100,
+        desc: "收录来自至少 10 部不同动漫作品的角色。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedWorks(s, pool), 10), max: 10 })
+      },
+      {
+        id: "works_30", cat: "collection", icon: "📺", name: "资深追番人", rewardDust: 220,
+        desc: "收录来自至少 30 部不同动漫作品的角色。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedWorks(s, pool), 30), max: 30 })
+      },
+      {
+        id: "works_60", cat: "collection", icon: "🎞️", name: "阅番无数", rewardDust: 450,
+        desc: "收录来自至少 60 部不同动漫作品的角色。",
+        check: (s, pool) => ({ cur: Math.min(countOwnedWorks(s, pool), 60), max: 60 })
+      },
+      {
+        id: "same_work_5", cat: "collection", icon: "🤝", name: "作品铁粉", rewardDust: 100,
+        desc: "在同一部动漫作品中集齐至少 5 位不同角色。",
+        check: (s, pool) => ({ cur: Math.min(maxOwnedInSingleWork(s, pool), 5), max: 5 })
+      },
+      {
+        id: "variant_hunter", cat: "collection", icon: "🎭", name: "百变形态", rewardDust: 180,
+        desc: "集齐同一角色的至少 2 张不同变装 / 典藏异画卡牌。",
+        check: (s, pool) => {
+          const byKey = {};
+          for (const c of pool.cards) {
+            if ((s.collection[c.cardId] || 0) > 0 && c.characterKey) {
+              byKey[c.characterKey] = (byKey[c.characterKey] || 0) + 1;
+            }
+          }
+          const best = Math.max(0, ...Object.values(byKey));
+          return { cur: Math.min(best, 2), max: 2 };
+        }
+      },
+
+      // ==================== 🃏 羁绊牌局 (7 项) ====================
+      {
+        id: "bond_play_3", cat: "bond", icon: "♠️", name: "牌桌常客", rewardDust: 120,
+        desc: "累计完成 3 局「羁绊牌局」。",
+        check: (s) => ({ cur: Math.min(s.bondGamesPlayed || 0, 3), max: 3 })
+      },
+      {
+        id: "bond_play_10", cat: "bond", icon: "♦️", name: "牌局老手", rewardDust: 260,
+        desc: "累计完成 10 局「羁绊牌局」。",
+        check: (s) => ({ cur: Math.min(s.bondGamesPlayed || 0, 10), max: 10 })
+      },
+      {
+        id: "bond_score_600", cat: "bond", icon: "🔥", name: "连击高手", rewardDust: 150,
+        desc: "单局「羁绊牌局」总分达到 600 分以上。",
+        check: (s) => ({ cur: Math.min(s.bondGameBestScore || 0, 600), max: 600 })
+      },
+      {
+        id: "bond_score_1500", cat: "bond", icon: "⚡", name: "千分大关", rewardDust: 300,
+        desc: "单局「羁绊牌局」总分达到 1,500 分以上。",
+        check: (s) => ({ cur: Math.min(s.bondGameBestScore || 0, 1500), max: 1500 })
+      },
+      {
+        id: "bond_score_3000", cat: "bond", icon: "👑", name: "牌桌神话", rewardDust: 600,
+        desc: "单局「羁绊牌局」总分达到 3,000 分以上。",
+        check: (s) => ({ cur: Math.min(s.bondGameBestScore || 0, 3000), max: 3000 })
+      },
+      {
+        id: "bond_mult_25", cat: "bond", icon: "✨", name: "倍率新星", rewardDust: 120,
+        desc: "单手出牌结算倍率达到 ×2.5 及以上。",
+        check: (s) => ({ cur: Math.min(+(s.bondMaxHandMult || 0).toFixed(1), 2.5), max: 2.5 })
+      },
+      {
+        id: "bond_mult_50", cat: "bond", icon: "🌠", name: "核爆连击", rewardDust: 350,
+        desc: "单手出牌结算倍率达到 ×5.0 及以上。",
+        check: (s) => ({ cur: Math.min(+(s.bondMaxHandMult || 0).toFixed(1), 5), max: 5 })
+      },
+
+      // ==================== 👑 传奇里程碑 (6 项) ====================
+      {
+        id: "lv_5", cat: "milestone", icon: "⭐", name: "五级收藏家", rewardDust: 100,
+        desc: "抽卡等级达到 Lv.5。",
+        check: (s) => ({ cur: Math.min(Math.floor((s.totalPacks || 0) / 10) + 1, 5), max: 5 })
+      },
+      {
+        id: "lv_10", cat: "milestone", icon: "🌟", name: "十级大师", rewardDust: 220,
+        desc: "抽卡等级达到 Lv.10。",
+        check: (s) => ({ cur: Math.min(Math.floor((s.totalPacks || 0) / 10) + 1, 10), max: 10 })
+      },
+      {
+        id: "lv_30", cat: "milestone", icon: "💫", name: "三十级传说", rewardDust: 500,
+        desc: "抽卡等级达到 Lv.30。",
+        check: (s) => ({ cur: Math.min(Math.floor((s.totalPacks || 0) / 10) + 1, 30), max: 30 })
+      },
+      {
+        id: "stardust_hoarder", cat: "milestone", icon: "💰", name: "星尘起步", rewardDust: 80,
+        desc: "累计赚取（牌局/重复/成就）达到 500 点星尘。",
+        check: (s) => ({ cur: Math.min(s.totalStardustEarned || 0, 500), max: 500 })
+      },
+      {
+        id: "stardust_2000", cat: "milestone", icon: "💎", name: "星尘大富翁", rewardDust: 200,
+        desc: "累计赚取达到 2,000 点星尘。",
+        check: (s) => ({ cur: Math.min(s.totalStardustEarned || 0, 2000), max: 2000 })
+      },
+      {
+        id: "stardust_10000", cat: "milestone", icon: "🏦", name: "星尘大亨", rewardDust: 500,
+        desc: "累计赚取达到 10,000 点星尘。",
+        check: (s) => ({ cur: Math.min(s.totalStardustEarned || 0, 10000), max: 10000 })
       }
     ];
+
+    let trophyFilterCat = "ALL";
 
     /* ============================================================
        3. APP STATE & PERSISTENCE
@@ -5321,15 +5584,20 @@
     function defaultSaveState() {
       return {
         totalPacks: 0,
-        stardust: 100,
+        stardust: 500,
         totalStardustEarned: 0,
         pityCounter: 0,
+        tenPullsCount: 0,
+        cardFlipsCount: 0,
+        visitedDex: false,
         collection: {}, // cardId -> count
         packsOpenedById: {}, // packId -> count
         unlockedAchievements: {}, // id -> timestamp
+        claimedAchievements: {}, // id -> timestamp
         unseenTrophies: false,
-        activeDeck: [], // up to 16 owned cardIds for Bond Card Game
+        activeDeck: [],
         bondGameBestScore: 0,
+        bondMaxHandMult: 0,
         bondGamesPlayed: 0
       };
     }
@@ -5653,7 +5921,13 @@
       return { card, isNew, stardustGained, hitPity };
     }
 
-    function checkAndUnlockAchievements() {
+    function getUnclaimedAchievements() {
+      const claimed = saveState.claimedAchievements || {};
+      return ACHIEVEMENTS.filter((ach) => !!saveState.unlockedAchievements[ach.id] && !claimed[ach.id]);
+    }
+
+    function checkAndUnlockAchievements(silent = false) {
+      if (!saveState.claimedAchievements) saveState.claimedAchievements = {};
       let newlyUnlocked = [];
       for (const ach of ACHIEVEMENTS) {
         if (saveState.unlockedAchievements[ach.id]) continue;
@@ -5664,13 +5938,54 @@
           newlyUnlocked.push(ach);
         }
       }
-      if (newlyUnlocked.length > 0) {
-        newlyUnlocked.forEach((ach) => {
-          showToast(`🏆 解锁成就「${ach.name}」`);
+      if (!silent && newlyUnlocked.length > 0) {
+        newlyUnlocked.slice(0, 3).forEach((ach) => {
+          showToast(`🏆 达成成就「${ach.name}」！前往奖杯页领取 ✦ +${ach.rewardDust} 星尘`);
         });
+        if (newlyUnlocked.length > 3) {
+          showToast(`🏆 共解锁 ${newlyUnlocked.length} 项新成就，快去领取星尘奖励！`);
+        }
       }
       persistSaveState();
       updateTrophyDot();
+    }
+
+    function claimAchievement(achId) {
+      if (!saveState.claimedAchievements) saveState.claimedAchievements = {};
+      const ach = ACHIEVEMENTS.find((a) => a.id === achId);
+      if (!ach || !saveState.unlockedAchievements[achId] || saveState.claimedAchievements[achId]) return;
+      saveState.claimedAchievements[achId] = Date.now();
+      const reward = ach.rewardDust || 0;
+      saveState.stardust += reward;
+      saveState.totalStardustEarned = (saveState.totalStardustEarned || 0) + reward;
+      playSound("reveal_high");
+      spawnBurst(window.innerWidth / 2, window.innerHeight * 0.42, reward >= 200 ? "UR" : "SSR");
+      showToast(`✦ 领取成就「${ach.name}」奖励：+${reward} 星尘！`);
+      checkAndUnlockAchievements(true);
+      persistSaveState();
+      renderTopBar();
+      renderTrophies();
+    }
+
+    function claimAllAchievements() {
+      if (!saveState.claimedAchievements) saveState.claimedAchievements = {};
+      const list = getUnclaimedAchievements();
+      if (list.length === 0) return;
+      let totalReward = 0;
+      const now = Date.now();
+      for (const ach of list) {
+        saveState.claimedAchievements[ach.id] = now;
+        totalReward += ach.rewardDust || 0;
+      }
+      saveState.stardust += totalReward;
+      saveState.totalStardustEarned = (saveState.totalStardustEarned || 0) + totalReward;
+      playSound("reveal_high");
+      spawnBurst(window.innerWidth / 2, window.innerHeight * 0.42, "UR");
+      showToast(`✨ 一键领取 ${list.length} 项成就奖励：✦ +${totalReward} 星尘！`);
+      checkAndUnlockAchievements(true);
+      persistSaveState();
+      renderTopBar();
+      renderTrophies();
     }
 
     /* ============================================================
@@ -6181,6 +6496,10 @@
         if (e.target.closest("button, .back-trait-pill, .radar-vertex-hit")) return;
         playSound("click");
         flipperEl.classList.toggle("flipped-back");
+        if (flipperEl.classList.contains("flipped-back")) {
+          saveState.cardFlipsCount = (saveState.cardFlipsCount || 0) + 1;
+          checkAndUnlockAchievements();
+        }
         resetPerspective();
       });
 
@@ -6304,7 +6623,8 @@
 
     function updateTrophyDot() {
       const dot = document.getElementById("ui-trophy-dot");
-      if (dot) dot.classList.toggle("show", !!saveState.unseenTrophies);
+      const hasUnclaimed = getUnclaimedAchievements().length > 0;
+      if (dot) dot.classList.toggle("show", !!saveState.unseenTrophies || hasUnclaimed);
     }
 
     function getPackTheme(pack) {
@@ -6507,32 +6827,81 @@
     }
 
     function renderTrophies() {
+      checkAndUnlockAchievements(true);
+      const claimed = saveState.claimedAchievements || {};
       const unlockedCount = ACHIEVEMENTS.filter((a) => !!saveState.unlockedAchievements[a.id]).length;
       document.getElementById("ui-trophy-ratio").textContent = `${unlockedCount} / ${ACHIEVEMENTS.length}`;
       document.getElementById("ui-trophy-bar").style.width = `${(unlockedCount / ACHIEVEMENTS.length) * 100}%`;
 
+      const unclaimedAll = getUnclaimedAchievements();
+      const unclaimedDust = unclaimedAll.reduce((s, a) => s + (a.rewardDust || 0), 0);
+      const claimAllBtn = document.getElementById("btn-claim-all-trophies");
+      if (claimAllBtn) {
+        claimAllBtn.style.display = unclaimedAll.length > 0 ? "inline-flex" : "none";
+        const dustSpan = document.getElementById("ui-claim-all-dust");
+        if (dustSpan) dustSpan.textContent = `+✦${unclaimedDust}`;
+      }
+
+      const filtered = ACHIEVEMENTS.filter((a) => trophyFilterCat === "ALL" || a.cat === trophyFilterCat);
+      // Sort: claimable first -> locked (in progress) -> claimed
+      const rankOf = (a) => {
+        const u = !!saveState.unlockedAchievements[a.id];
+        const c = !!claimed[a.id];
+        if (u && !c) return 0;
+        if (!u) return 1;
+        return 2;
+      };
+      const sorted = filtered.slice().sort((a, b) => rankOf(a) - rankOf(b));
+
       const grid = document.getElementById("ui-trophy-grid");
-      grid.innerHTML = ACHIEVEMENTS.map((ach) => {
+      grid.innerHTML = sorted.map((ach) => {
         const isUnlocked = !!saveState.unlockedAchievements[ach.id];
+        const isClaimed = !!claimed[ach.id];
+        const isClaimable = isUnlocked && !isClaimed;
         const prog = ach.check(saveState, poolData);
         const cur = isUnlocked ? prog.max : prog.cur;
         const pct = Math.min(100, Math.round((cur / Math.max(1, prog.max)) * 100));
+        const cardCls = isClaimable ? "unlocked claimable" : isUnlocked ? "unlocked" : "locked";
+        const statusText = isClaimable ? "可领取!" : isClaimed ? "已领取" : `${cur}/${prog.max}`;
+
+        let actionHtml = `<span class="trophy-reward-pill">✦ +${ach.rewardDust} 星尘</span>`;
+        if (isClaimable) {
+          actionHtml = `
+            <span class="trophy-reward-pill">✦ +${ach.rewardDust} 星尘</span>
+            <button type="button" class="btn-trophy-claim" data-claim-id="${escapeHtml(ach.id)}">✦ 领取 +${ach.rewardDust}</button>
+          `;
+        } else if (isClaimed) {
+          actionHtml = `
+            <span class="trophy-reward-pill" style="opacity:0.7;">✦ +${ach.rewardDust} 星尘</span>
+            <span class="trophy-claimed-tag">✓ 已领取</span>
+          `;
+        }
+
         return `
-          <div class="trophy-card ${isUnlocked ? "unlocked" : "locked"}">
+          <div class="trophy-card ${cardCls}">
             <div class="trophy-icon">${ach.icon}</div>
             <div class="trophy-body">
               <div class="trophy-title-row">
                 <span class="trophy-name">${escapeHtml(ach.name)}</span>
-                <span class="trophy-status">${isUnlocked ? "已达成" : `${cur}/${prog.max}`}</span>
+                <span class="trophy-status">${statusText}</span>
               </div>
               <p class="trophy-desc">${escapeHtml(ach.desc)}</p>
               <div class="trophy-bar">
                 <div class="trophy-bar-fill" style="width:${pct}%"></div>
               </div>
+              <div class="trophy-footer-row">
+                ${actionHtml}
+              </div>
             </div>
           </div>
         `;
       }).join("");
+
+      grid.querySelectorAll(".btn-trophy-claim").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          claimAchievement(btn.getAttribute("data-claim-id"));
+        });
+      });
     }
 
     /* ============================================================
@@ -6551,6 +6920,9 @@
 
       if (totalCost > 0) {
         saveState.stardust -= totalCost;
+      }
+      if (count === 10) {
+        saveState.tenPullsCount = (saveState.tenPullsCount || 0) + 1;
       }
 
       isOpeningAnim = true;
@@ -8248,6 +8620,9 @@
       updateLiveTally(true, true);
 
       bondState.totalScore += res.total;
+      if (res.mult > (saveState.bondMaxHandMult || 0)) {
+        saveState.bondMaxHandMult = res.mult;
+      }
       bondState.history.push({
         round: bondState.round,
         total: res.total,
@@ -8408,7 +8783,13 @@
         btn.classList.toggle("active", btn.getAttribute("data-view") === viewName);
       });
 
-      if (viewName === "collection") renderCollection();
+      if (viewName === "collection") {
+        if (!saveState.visitedDex) {
+          saveState.visitedDex = true;
+          checkAndUnlockAchievements();
+        }
+        renderCollection();
+      }
       if (viewName === "bond") {
         if (bondState.phase === "playing") {
           renderBondGame();
@@ -8493,6 +8874,20 @@
         soundEnabled = !soundEnabled;
         document.getElementById("ui-sound-icon").textContent = soundEnabled ? "🔊" : "🔇";
         if (soundEnabled) playSound("click");
+      });
+
+      // Trophy Category Filter & Claim-All Button
+      document.getElementById("filter-trophy-cat").addEventListener("click", (e) => {
+        const btn = e.target.closest(".filter-pill");
+        if (!btn) return;
+        playSound("click");
+        trophyFilterCat = btn.getAttribute("data-tcat") || "ALL";
+        document.querySelectorAll("#filter-trophy-cat .filter-pill").forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        renderTrophies();
+      });
+      document.getElementById("btn-claim-all-trophies").addEventListener("click", () => {
+        claimAllAchievements();
       });
 
       // Import Modal
