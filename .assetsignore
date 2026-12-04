@@ -1,0 +1,7 @@
+.agents
+AGENTS.md
+.git
+.gitattributes
+.gitignore
+wrangler.jsonc
+.assetsignore
